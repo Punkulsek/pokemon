@@ -1,7 +1,107 @@
-const root='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
-export const artwork=(id,{shiny=false}={})=>shiny?`${root}other/official-artwork/shiny/${id}.png`:new URL(`../assets/${id}.png`,import.meta.url).href;
-export const sprite=(id,{shiny=false,animated=true}={})=>shiny?`${root}${animated?'other/showdown/shiny/':'shiny/'}${id}.${animated?'gif':'png'}`:new URL(`../assets/battle/${id}.${animated?'gif':'png'}`,import.meta.url).href;
-const placeholder=new URL('../assets/placeholder.svg',import.meta.url).href;
-function fallback(image,urls){let n=0;image.onerror=()=>{if(n<urls.length)image.src=urls[n++];else image.onerror=null}}
-export function setupFallbacks(root){root.querySelectorAll('img[data-pokemon]').forEach(im=>fallback(im,[sprite(+im.dataset.pokemon,{animated:false}),placeholder]))}
-export function renderSprites(layer,battle){const live=new Set(battle.units.map(u=>String(u.uid)));for(const el of layer.children)if(!live.has(el.dataset.uid))el.remove();for(const u of battle.units){let el=layer.querySelector(`[data-uid="${u.uid}"]`);if(!el){el=document.createElement('img');el.dataset.uid=u.uid;el.alt='';el.className='battle-sprite';fallback(el,[sprite(u.id,{shiny:!!u.shiny,animated:false}),sprite(u.id,{animated:false}),placeholder]);el.src=sprite(u.id,{shiny:!!u.shiny});layer.append(el)}el.style.left=`${u.x/12}%`;el.style.top=`${(350+(u.uid%3)*13+20)/4.8}%`;el.style.transform=`translate(-50%,-100%) scaleX(${u.enemy?1:-1})`;}}
+import { byId } from "./data.js";
+const root =
+  "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/";
+const local = (p) => new URL(`../assets/${p}`, import.meta.url).href;
+const resolved = new Map(),
+  pending = new Map();
+export const artwork = (id, { shiny = false } = {}) =>
+  byId(id)?.api?.sprites?.other?.["official-artwork"]?.[
+    shiny ? "front_shiny" : "front_default"
+  ] || `${root}other/official-artwork/${shiny ? "shiny/" : ""}${id}.png`;
+export const sprite = (id, { shiny = false, animated = true } = {}) =>
+  byId(id)?.api?.sprites?.other?.showdown?.[
+    shiny ? "front_shiny" : "front_default"
+  ] && animated
+    ? byId(id).api.sprites.other.showdown[
+        shiny ? "front_shiny" : "front_default"
+      ]
+    : `${root}${animated ? "other/showdown/" : ""}${shiny ? "shiny/" : ""}${id}.${animated ? "gif" : "png"}`;
+const placeholder = local("placeholder.svg");
+function candidates(id, kind, shiny) {
+  return [
+    ...new Set(
+      kind === "art"
+        ? [
+            artwork(id, { shiny }),
+            ...(!shiny ? [local(`${id}.png`)] : []),
+            sprite(id, { animated: false, shiny }),
+            placeholder,
+          ]
+        : [
+            sprite(id, { shiny }),
+            sprite(id, { animated: false, shiny }),
+            ...(!shiny
+              ? [local(`battle/${id}.gif`), local(`battle/${id}.png`)]
+              : []),
+            placeholder,
+          ],
+    ),
+  ];
+}
+function resolve(id, kind, shiny = false) {
+  const key = `${id}-${kind}-${shiny}`;
+  if (resolved.has(key)) return Promise.resolve(resolved.get(key));
+  if (pending.has(key)) return pending.get(key);
+  const work = (async () => {
+    for (const url of candidates(id, kind, shiny)) {
+      const ok = await new Promise((done) => {
+        const im = new Image();
+        const timeout = setTimeout(() => done(false), 6000);
+        im.onload = () => {
+          clearTimeout(timeout);
+          done(true);
+        };
+        im.onerror = () => {
+          clearTimeout(timeout);
+          done(false);
+        };
+        im.src = url;
+      });
+      if (ok) {
+        resolved.set(key, url);
+        return url;
+      }
+    }
+    return placeholder;
+  })();
+  pending.set(key, work);
+  return work;
+}
+export function setupFallbacks(container) {
+  container.querySelectorAll("img[data-pokemon]").forEach((im) => {
+    resolve(+im.dataset.pokemon, "art").then((url) => {
+      im.src = url;
+      im.dataset.source = url.startsWith(root) ? "remote" : "cache";
+    });
+  });
+}
+export function imageTag(p, cls = "") {
+  return `<img class="${cls}" data-pokemon="${p.id}" src="${placeholder}" alt="${p.name}">`;
+}
+export function renderSprites(layer, battle) {
+  const live = new Set(battle.units.map((u) => String(u.uid)));
+  for (const el of [...layer.children])
+    if (!live.has(el.dataset.uid)) el.remove();
+  for (const u of battle.units) {
+    let el = layer.querySelector(`[data-uid="${u.uid}"]`);
+    if (!el) {
+      el = document.createElement("div");
+      el.dataset.uid = u.uid;
+      el.className = "battle-unit";
+      const im = new Image();
+      im.alt = u.name;
+      im.src = placeholder;
+      el.append(im);
+      layer.append(el);
+      resolve(u.id, "battle", !!u.shiny).then((url) => {
+        im.src = url;
+        im.dataset.source = url.startsWith(root) ? "remote" : "cache";
+      });
+    }
+    el.style.left = `${u.x / 12}%`;
+    el.style.top = `${(350 + (u.uid % 3) * 13 + 20) / 4.8}%`;
+    el.style.setProperty("--direction", u.enemy ? 1 : -1);
+    el.classList.toggle("striking", u.attack > 0.8 && !battle.paused);
+    el.classList.toggle("paused", battle.paused);
+  }
+}
