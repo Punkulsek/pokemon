@@ -21,11 +21,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm ci && npm test
-      - run: mkdir -p _site && cp index.html _site/ && cp -r src assets data _site/
+      - run: npm ci && npm test && npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: dist
       - uses: actions/deploy-pages@v4
         id: deployment

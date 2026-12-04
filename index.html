@@ -1,1 +1,31 @@
-<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pokémon FRONTLINE</title><link rel="stylesheet" href="./src/style.css"></head><body><div id="app"></div><script type="module" src="./src/app.js"></script></body></html>
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#203c36" />
+    <meta
+      name="description"
+      content="포켓몬과 함께 관동지방을 정복하세요. 10칸 편성, 실시간 라인 전투, 진화와 보물 수집."
+    />
+    <title>포켓몬 대전쟁</title>
+    <link rel="icon" href="assets/sprites/25.png" />
+    <link rel="stylesheet" href="src/style.css" />
+    <link rel="stylesheet" href="src/bc.css" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="modal-root"></div>
+    <div id="toast" role="status"></div>
+    <input
+      type="file"
+      id="import-save"
+      accept=".json,application/json"
+      hidden
+    />
+    <script type="module" src="src/app.js"></script>
+  </body>
+</html>
