@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci && npm test
-      - run: mkdir -p _site && cp index.html _site/ && cp -r src assets data _site/
+      - run: mkdir -p _site/shuffle-roguelike && cp index.html _site/ && cp -r src assets data _site/ && cp -r shuffle-roguelike/* _site/shuffle-roguelike/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
